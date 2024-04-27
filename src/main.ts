@@ -1,34 +1,105 @@
+// @ts-nocheck
 import './style.css'
-import * as THREE from 'three'
-import { OrbitControls } from 'three/examples/jsm/Addons.js'
+import { initBuffers } from './init-buffers'
+import { drawScene } from './draw-scene'
 
-const scene = new THREE.Scene()
-const camera = new THREE.PerspectiveCamera(
-  75,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  1000,
-)
+const canvas = document.querySelector('#glcanvas') as HTMLCanvasElement
+// 初始化 WebGL 上下文
+const gl = canvas.getContext('webgl')!
 
-const renderer = new THREE.WebGLRenderer()
-renderer.setSize(window.innerWidth, window.innerHeight)
-document.body.appendChild(renderer.domElement)
+// Vertex shader program
+const vsSource = `
+    attribute vec4 aVertexPosition;
+    attribute vec4 aVertexColor;
 
-const geometry = new THREE.BoxGeometry(1, 1, 1)
-const material = new THREE.MeshBasicMaterial({ color: 0x00ff00 })
+    uniform mat4 uModelViewMatrix;
+    uniform mat4 uProjectionMatrix;
 
-const cube = new THREE.Mesh(geometry, material)
-scene.add(cube)
+    varying lowp vec4 vColor;
 
-camera.position.z = 5
+    void main() {
+      gl_Position = uProjectionMatrix * uModelViewMatrix * aVertexPosition;
+      vColor = aVertexColor;
+    }
+  `
+const fsSource = `
+    varying lowp vec4 vColor;
 
-const control = new OrbitControls(camera, renderer.domElement)
+    void main() {
+      gl_FragColor = vColor;
+    }
+`
 
-function animate() {
-  requestAnimationFrame(animate)
+const shaderProgram = initShaderProgram(gl, vsSource, fsSource)
 
-  control.update()
-  renderer.render(scene, camera)
+const programInfo = {
+  program: shaderProgram,
+  attribLocations: {
+    vertexPosition: gl.getAttribLocation(shaderProgram, 'aVertexPosition'),
+    vertexColor: gl.getAttribLocation(shaderProgram, 'aVertexColor'),
+  },
+  uniformLocations: {
+    projectionMatrix: gl.getUniformLocation(shaderProgram, 'uProjectionMatrix'),
+    modelViewMatrix: gl.getUniformLocation(shaderProgram, 'uModelViewMatrix'),
+  },
 }
 
-animate()
+type ProgramInfo = typeof programInfo
+
+const buffers = initBuffers(gl)
+
+// Draw the scene
+drawScene(gl, programInfo, buffers)
+
+//  初始化着色器程序，让 WebGL 知道如何绘制我们的数据
+function initShaderProgram(
+  gl: WebGLRenderingContext,
+  vsSource: string,
+  fsSource: string,
+) {
+  const vertexShader = loadShader(gl, gl.VERTEX_SHADER, vsSource)
+  const fragmentShader = loadShader(gl, gl.FRAGMENT_SHADER, fsSource)
+
+  // 创建着色器程序
+
+  const shaderProgram = gl.createProgram()!
+  gl.attachShader(shaderProgram, vertexShader)
+  gl.attachShader(shaderProgram, fragmentShader)
+  gl.linkProgram(shaderProgram)
+
+  // 如果创建失败，alert
+  if (!gl.getProgramParameter(shaderProgram, gl.LINK_STATUS)) {
+    alert(
+      'Unable to initialize the shader program: ' +
+        gl.getProgramInfoLog(shaderProgram),
+    )
+    return null
+  }
+
+  return shaderProgram
+}
+
+// 创建指定类型的着色器，上传 source 源码并编译
+function loadShader(gl: WebGLRenderingContext, type, source) {
+  const shader = gl.createShader(type)
+
+  // Send the source to the shader object
+
+  gl.shaderSource(shader, source)
+
+  // Compile the shader program
+
+  gl.compileShader(shader)
+
+  // See if it compiled successfully
+
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    alert(
+      'An error occurred compiling the shaders: ' + gl.getShaderInfoLog(shader),
+    )
+    gl.deleteShader(shader)
+    return null
+  }
+
+  return shader
+}
