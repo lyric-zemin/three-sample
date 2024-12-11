@@ -10,8 +10,9 @@ const camera = new THREE.PerspectiveCamera(
   1000,
 )
 
-const renderer = new THREE.WebGLRenderer()
+const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setSize(window.innerWidth, window.innerHeight)
+
 document.body.appendChild(renderer.domElement)
 
 const geometry = new THREE.BoxGeometry(1, 1, 1)
@@ -27,7 +28,21 @@ const control = new OrbitControls(camera, renderer.domElement)
 function animate() {
   requestAnimationFrame(animate)
 
+  cube.rotation.x += 0.01
+  cube.rotation.y += 0.01
+
   control.update()
+
+  renderer.setScissorTest(true)
+
+  scene.background = new THREE.Color(0x000000)
+  cube.material.color.setHex(0xffffff)
+  renderer.setScissor(0, 0, window.innerWidth / 2, window.innerHeight)
+  renderer.render(scene, camera)
+
+  scene.background = new THREE.Color(0xffffff)
+  cube.material.color.setHex(0x000000)
+  renderer.setScissor(window.innerWidth / 2, 0, window.innerWidth / 2, window.innerHeight)
   renderer.render(scene, camera)
 }
 
